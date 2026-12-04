@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "full_name": "леонид",
+      "age": 12,
+      "weight": 12.0,
+      "height": 20.0,
+      "heart_rate": 120,
+      "blood_sugar": 1.0,
+      "saturation": 1
+    }
+  ],
+  "count": 1
+}

@@ -1,10 +1,12 @@
 {% extends "health/base.html" %}
 {% block content %}
-<h1>Загрузить JSON-файл</h1>
-<p>Ожидается формат: <code>{"records": [ {...}, {...} ]}</code></p>
+<h1>Импорт JSON-файла</h1>
+
+<p>Максимальный размер файла — 5 МБ.</p>
+
 <form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Загрузить</button>
+  {% csrf_token %}
+  <input type="file" name="file" accept="application/json,.json" required>
+  <button type="submit">Загрузить</button>
 </form>
 {% endblock %}

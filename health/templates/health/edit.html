@@ -1,0 +1,11 @@
+{% extends "health/base.html" %}
+{% block content %}
+<h2>Редактировать запись #{{ record.pk }}</h2>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit" class="btn btn-success">Обновить</button>
+  <a href="{% url 'index' %}?tab=db" class="btn btn-secondary">Отмена</a>
+</form>
+{% endblock %}

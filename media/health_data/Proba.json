@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "full_name": "Анна Смирнова",
+      "age": 30,
+      "gender": "female",
+      "blood_pressure": "120/80",
+      "heart_rate": 70,
+      "temperature": 36.6,
+      "diagnosis": "Здорова",
+      "examination_date": "2026-10-26",
+      "notes": "Плановый осмотр"
+    }
+  ],
+  "count": 1
+}

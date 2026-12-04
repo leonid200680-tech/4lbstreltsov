@@ -1,58 +1,53 @@
-from datetime import date
+import json
 
 
 class ValidationError(Exception):
+    """Ошибка валидации загружаемого JSON-файла."""
     pass
 
 
-def validate_record(r):
-    required = ['full_name', 'age', 'gender', 'blood_pressure',
-                'heart_rate', 'temperature', 'examination_date']
-    for field in required:
-        if field not in r:
-            raise ValidationError(f'Отсутствует поле "{field}".')
+# Обязательные поля каждой записи — по формату данных из ТЗ
+REQUIRED_FIELDS = {
+    'full_name': str,
+    'age': int,
+    'gender': str,
+    'blood_pressure': str,
+    'heart_rate': int,
+    'temperature': (int, float),
+    'diagnosis': str,
+    'examination_date': str,
+    'notes': str,
+}
 
-    if r['gender'] not in ('male', 'female'):
-        raise ValidationError('gender должен быть male/female.')
-    if not (0 < r['age'] < 130):
-        raise ValidationError('age вне диапазона.')
-    if '/' not in r['blood_pressure']:
-        raise ValidationError('blood_pressure формат 120/80.')
+
+def validate_json_bytes(raw: bytes) -> dict:
+    """Проверяет структуру JSON-файла перед сохранением на диск."""
     try:
-        s, d = map(int, r['blood_pressure'].split('/'))
-    except ValueError:
-        raise ValidationError('blood_pressure: только числа.')
-    if s <= d:
-        raise ValidationError('systolic должен быть > diastolic.')
-    if not (30 <= r['heart_rate'] <= 220):
-        raise ValidationError('heart_rate вне диапазона.')
-    if not (30.0 <= float(r['temperature']) <= 45.0):
-        raise ValidationError('temperature вне диапазона.')
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        raise ValidationError('Файл не является текстом в кодировке UTF-8.')
+
     try:
-        date.fromisoformat(r['examination_date'])
-    except (ValueError, TypeError):
-        raise ValidationError('examination_date формат YYYY-MM-DD.')
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValidationError(f'Некорректный JSON: {e}')
 
+    if not isinstance(data, dict):
+        raise ValidationError('Корень JSON должен быть объектом.')
 
-def validate_payload(payload):
-    if isinstance(payload, dict):
-        records = payload.get('records')
-        if records is None:
-            raise ValidationError('Нет ключа "records".')
-    elif isinstance(payload, list):
-        records = payload
-    else:
-        raise ValidationError('Ожидается объект или массив.')
+    if 'records' not in data or not isinstance(data['records'], list):
+        raise ValidationError('Отсутствует обязательный список "records".')
 
-    if not isinstance(records, list) or not records:
-        raise ValidationError('Список записей пуст.')
-
-    for i, rec in enumerate(records, 1):
+    for i, rec in enumerate(data['records']):
         if not isinstance(rec, dict):
-            raise ValidationError(f'Запись #{i}: не объект.')
-        try:
-            validate_record(rec)
-        except ValidationError as e:
-            raise ValidationError(f'Запись #{i}: {e}')
+            raise ValidationError(f'Элемент records[{i}] не является объектом.')
+        for field, ftype in REQUIRED_FIELDS.items():
+            if field not in rec:
+                raise ValidationError(f'В records[{i}] нет поля "{field}".')
+            if not isinstance(rec[field], ftype):
+                raise ValidationError(f'В records[{i}] поле "{field}" имеет неверный тип.')
 
-    return records
+    if 'count' in data and data['count'] != len(data['records']):
+        raise ValidationError('Поле "count" не совпадает с длиной "records".')
+
+    return data

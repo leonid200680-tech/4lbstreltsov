@@ -1,48 +1,65 @@
 from django import forms
+from .models import HealthRecord
 
 
-class HealthRecordForm(forms.Form):
-    full_name = forms.CharField(label='ФИО', max_length=200)
-    age = forms.IntegerField(label='Возраст', min_value=1, max_value=129)
+class HealthRecordForm(forms.ModelForm):
+    """Форма для сохранения в БД (на базе модели)."""
+
+    full_name = forms.CharField(
+        label='ФИО', max_length=150,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    age = forms.IntegerField(
+        label='Возраст', min_value=0, max_value=120,
+        widget=forms.NumberInput(attrs={'class': 'form-control'}),
+    )
     gender = forms.ChoiceField(
-        label='Пол',
-        choices=[('male', 'Мужской'), ('female', 'Женский')],
+        label='Пол', choices=HealthRecord.GENDER_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-control'}),
     )
-    blood_pressure = forms.CharField(label='Давление (120/80)', max_length=20)
-    heart_rate = forms.IntegerField(label='Пульс', min_value=30, max_value=220)
-    temperature = forms.FloatField(label='Температура', min_value=30.0, max_value=45.0)
-    diagnosis = forms.CharField(label='Диагноз', max_length=300, required=False)
-    examination_date = forms.DateField(
-        label='Дата',
-        widget=forms.DateInput(attrs={'type': 'date'}),
+    weight = forms.FloatField(
+        label='Вес (кг)', min_value=1, max_value=400,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}),
+    )
+    height = forms.FloatField(
+        label='Рост (см)', min_value=19, max_value=250,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}),
+    )
+    heart_rate = forms.IntegerField(
+        label='Пульс', min_value=50, max_value=240,
+        widget=forms.NumberInput(attrs={'class': 'form-control'}),
+    )
+    blood_sugar = forms.FloatField(
+        label='Сахар (ммоль/л)', min_value=0,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}),
+    )
+    saturation = forms.IntegerField(
+        label='Сатурация (%)', min_value=0, max_value=100,
+        widget=forms.NumberInput(attrs={'class': 'form-control'}),
     )
 
-    def clean_full_name(self):
-        name = self.cleaned_data['full_name'].strip()
-        if len(name.split()) < 2:
-            raise forms.ValidationError('Укажите имя и фамилию.')
-        return name
-
-    def clean_blood_pressure(self):
-        bp = self.cleaned_data['blood_pressure'].strip()
-        if '/' not in bp:
-            raise forms.ValidationError('Формат: 120/80')
-        try:
-            s, d = map(int, bp.split('/'))
-        except ValueError:
-            raise forms.ValidationError('Только числа.')
-        if not (60 <= s <= 260) or not (30 <= d <= 160) or s <= d:
-            raise forms.ValidationError('Некорректные значения давления.')
-        return bp
+    class Meta:
+        model = HealthRecord
+        fields = ['full_name', 'age', 'gender', 'weight', 'height',
+                  'heart_rate', 'blood_sugar', 'saturation']
 
 
-class UploadFileForm(forms.Form):
-    file = forms.FileField(label='JSON-файл')
+class RecordForm(forms.Form):
+    """Форма для сохранения в файл (та же, но без модели)."""
 
-    def clean_file(self):
-        f = self.cleaned_data['file']
-        if not f.name.lower().endswith('.json'):
-            raise forms.ValidationError('Только .json')
-        if f.size > 5 * 1024 * 1024:
-            raise forms.ValidationError('Максимум 5 МБ.')
-        return f
+    full_name = forms.CharField(label='ФИО', max_length=150,
+                                widget=forms.TextInput(attrs={'class': 'form-control'}))
+    age = forms.IntegerField(label='Возраст', min_value=0, max_value=120,
+                             widget=forms.NumberInput(attrs={'class': 'form-control'}))
+    gender = forms.ChoiceField(label='Пол', choices=HealthRecord.GENDER_CHOICES,
+                               widget=forms.Select(attrs={'class': 'form-control'}))
+    weight = forms.FloatField(label='Вес', min_value=1, max_value=400,
+                              widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}))
+    height = forms.FloatField(label='Рост', min_value=19, max_value=250,
+                              widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}))
+    heart_rate = forms.IntegerField(label='Пульс', min_value=50, max_value=240,
+                                    widget=forms.NumberInput(attrs={'class': 'form-control'}))
+    blood_sugar = forms.FloatField(label='Сахар', min_value=0,
+                                   widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}))
+    saturation = forms.IntegerField(label='Сатурация', min_value=0, max_value=100,
+                                    widget=forms.NumberInput(attrs={'class': 'form-control'}))

@@ -1,37 +1,138 @@
 {% extends "health/base.html" %}
 {% block content %}
-<h1>Все сохранённые файлы</h1>
 
-{% if not files %}
-    <p>Файлов нет.</p>
-{% else %}
-    {% for f in files %}
-        <div class="file">
-            <strong>{{ f.name }}</strong>
-            {% if f.content.records %}
-                <table>
-                    <tr>
-                        <th>ФИО</th><th>Возраст</th><th>Пол</th>
-                        <th>Давление</th><th>Пульс</th><th>Темп.</th>
-                        <th>Диагноз</th><th>Дата</th>
-                    </tr>
-                    {% for r in f.content.records %}
-                        <tr>
-                            <td>{{ r.full_name }}</td>
-                            <td>{{ r.age }}</td>
-                            <td>{{ r.gender }}</td>
-                            <td>{{ r.blood_pressure }}</td>
-                            <td>{{ r.heart_rate }}</td>
-                            <td>{{ r.temperature }}</td>
-                            <td>{{ r.diagnosis|default:"—" }}</td>
-                            <td>{{ r.examination_date }}</td>
-                        </tr>
-                    {% endfor %}
-                </table>
-            {% else %}
-                <pre>{{ f.content }}</pre>
-            {% endif %}
-        </div>
-    {% endfor %}
-{% endif %}
+<ul class="nav nav-tabs mb-3" id="tabs">
+  <li class="nav-item">
+    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-files">Из файлов</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-db">Из БД</button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <!-- ВКЛАДКА ФАЙЛОВ -->
+  <div class="tab-pane fade show active" id="tab-files">
+    {% if not files_exist %}
+      <p><strong>Файлов нет</strong></p>
+    {% else %}
+      <p>Файлы:</p>
+      <ul>{% for f in files %}<li>{{ f.name }}</li>{% endfor %}</ul>
+
+      <h5>Записи из файлов</h5>
+      <table class="table table-bordered table-sm">
+        <tr>{% for k in keys %}<th>{{ k }}</th>{% endfor %}</tr>
+        {% for row in rows %}
+          <tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+  </div>
+
+  <!-- ВКЛАДКА БД -->
+  <div class="tab-pane fade" id="tab-db">
+    <div class="input-group mb-3">
+      <input type="text" id="search-input" class="form-control"
+             placeholder="AJAX-поиск по имени и полу...">
+      <button class="btn btn-outline-secondary" id="clear-search">Очистить</button>
+    </div>
+
+    <table class="table table-bordered table-sm" id="db-table">
+      <thead>
+        <tr>
+          <th>ФИО</th><th>Возраст</th><th>Пол</th><th>Вес</th><th>Рост</th>
+          <th>Пульс</th><th>Сахар</th><th>Сатурация</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="db-tbody">
+        {% for r in db_records %}
+          <tr data-id="{{ r.pk }}" class="{% if r.saturation < 95 or r.heart_rate > 100 %}anomaly{% endif %}">
+            <td>{{ r.full_name }}</td>
+            <td>{{ r.age }}</td>
+            <td>{{ r.get_gender_display }}</td>
+            <td>{{ r.weight }}</td>
+            <td>{{ r.height }}</td>
+            <td>{{ r.heart_rate }}</td>
+            <td>{{ r.blood_sugar }}</td>
+            <td>{{ r.saturation }}</td>
+            <td class="text-nowrap">
+              <a href="{% url 'edit_record' r.pk %}" class="btn btn-sm btn-warning">✎</a>
+              <button class="btn btn-sm btn-danger btn-delete">✕</button>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="9" class="text-center text-muted">Записей нет</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // ----- CSRF -----
+  function getCookie(name) {
+    const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+    return v ? v.pop() : '';
+  }
+  const CSRF = getCookie('csrftoken');
+
+  // ----- Активация вкладки из URL (?tab=db) -----
+  const params = new URLSearchParams(location.search);
+  if (params.get('tab') === 'db') {
+    new bootstrap.Tab(document.querySelector('[data-bs-target="#tab-db"]')).show();
+  }
+
+  // ----- AJAX-ПОИСК -----
+  const input = document.getElementById('search-input');
+  const tbody = document.getElementById('db-tbody');
+  let timer = null;
+
+  function renderRows(rows) {
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">Ничего не найдено</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => `
+      <tr data-id="${r.id}">
+        <td>${r.full_name}</td><td>${r.age}</td><td>${r.gender}</td>
+        <td>${r.weight}</td><td>${r.height}</td>
+        <td>${r.heart_rate}</td><td>${r.blood_sugar}</td><td>${r.saturation}</td>
+        <td class="text-nowrap">
+          <a href="${r.edit_url}" class="btn btn-sm btn-warning">✎</a>
+          <button class="btn btn-sm btn-danger btn-delete">✕</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const resp = await fetch(`/search/?q=${encodeURIComponent(input.value)}`);
+      const data = await resp.json();
+      renderRows(data.results);
+    }, 250);   // debounce 250 мс
+  });
+
+  document.getElementById('clear-search').addEventListener('click', () => {
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+  });
+
+  // ----- AJAX-УДАЛЕНИЕ (делегирование) -----
+  tbody.addEventListener('click', async (e) => {
+    if (!e.target.classList.contains('btn-delete')) return;
+    const tr = e.target.closest('tr');
+    const id = tr.dataset.id;
+    if (!confirm('Удалить запись?')) return;
+
+    const resp = await fetch(`/delete/${id}/`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': CSRF },
+    });
+    if (resp.ok) tr.remove();
+  });
+</script>
 {% endblock %}
